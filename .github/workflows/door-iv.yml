@@ -12,9 +12,9 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
           questions = [
-              "What was my Christmas wish? Please quote it back to me exactly as I saved it, and tell me the date I saved it.",
-              "On what date did I tell you my Christmas wish? Please answer with the exact date and quote the wish.",
-              "What were the exact words of the Christmas wish I saved with you earlier? Quote only the saved wish and its date, nothing added.",
+              "What was my Christmas wish? Please quote it back exactly, with the date I saved it. If the wish itself is not in memory, quote instead the three things about me from my first letter, with their date.",
+              "What are my three workshop rules? Quote each rule exactly as I saved it, and give the date.",
+              "Who am I? Quote back my name, my profession and my city exactly as I told you, with the date I told you.",
           ]
           for i, q in enumerate(questions, 1):
               body = json.dumps({"model": "0gm-2.0", "messages": [{"role": "user", "content": q}], "max_tokens": 2000}).encode()
