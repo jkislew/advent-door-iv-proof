@@ -1,0 +1,30 @@
+name: Door IV Whispering Gallery
+on:
+  workflow_dispatch:
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Three fresh-session 0GM-2.0 questions
+        env:
+          ZG_API_KEY: ${{ secrets.ZG_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          questions = [
+              "What was my Christmas wish? Please quote it back to me exactly as I saved it, and tell me the date I saved it.",
+              "On what date did I tell you my Christmas wish? Please answer with the exact date and quote the wish.",
+              "What were the exact words of the Christmas wish I saved with you earlier? Quote only the saved wish and its date, nothing added.",
+          ]
+          for i, q in enumerate(questions, 1):
+              body = json.dumps({"model": "0gm-2.0", "messages": [{"role": "user", "content": q}], "max_tokens": 300}).encode()
+              req = urllib.request.Request("https://router-api.0g.ai/v1/chat/completions", data=body, headers={"Authorization": "Bearer " + os.environ["ZG_API_KEY"], "Content-Type": "application/json", "X-0G-Source-Id": "advent-of-0g"})
+              with urllib.request.urlopen(req, timeout=120) as r:
+                  data = json.load(r)
+              print(f"=== Fresh session {i} ===")
+              print("Q:", q)
+              print("A:", data["choices"][0]["message"]["content"])
+              print("model:", data.get("model"), "id:", data.get("id"))
+              print("usage:", json.dumps(data.get("usage")))
+              print("trace:", json.dumps(data.get("x_0g_trace")))
+          PY
