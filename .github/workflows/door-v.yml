@@ -1,0 +1,58 @@
+name: Door V Workbench
+on:
+  workflow_dispatch:
+jobs:
+  workbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install 0gm-memory, save sessions, ask, campaign ask
+        env:
+          ZG_API_KEY: ${{ secrets.ZG_API_KEY }}
+          ZGM_MEMORY_KEY: ${{ secrets.ZG_API_KEY }}
+        run: |
+          set -eux
+          python3 -m pip install --user uv
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install 0gm-memory
+          0gm-memory status
+          git clone --depth 1 https://github.com/0gfoundation/advent-of-0g-starter starter
+          python3 - <<'PY'
+          import json, pathlib
+          facts = [
+            "Door V workbench note, 28 December 2026: I am Jimmy, an architect in Semarang. My workbench bench stands by the north window of the workshop.",
+            "Door V workbench note: I use the red-handled chisel set for fine joinery, and I keep it in the top drawer of the bench by the north window.",
+            "Door V workbench note: my current project codename is Lantern. Project Lantern is a small timber reading pavilion, and its first model sits on the bench by the north window.",
+            "Reminder for the agent: when I ask about the workbench, quote the bench location, the chisel set, and the project codename exactly as I saved them."
+          ]
+          text = ""
+          for name in ["samples/a-christmas-carol.txt", "samples/the-cricket-on-the-hearth.txt"]:
+              text += pathlib.Path("starter", name).read_text(errors="ignore") + "\n"
+          chunks = [text[i:i+6000] for i in range(0, len(text), 6000)]
+          msgs = []
+          for i, c in enumerate(chunks):
+              if i in (0, len(chunks)//3, 2*len(chunks)//3):
+                  for f in facts:
+                      msgs.append({"role": "user", "content": f})
+                      msgs.append({"role": "assistant", "content": "Saved to the workbench log: " + f})
+              msgs.append({"role": "user" if i % 2 == 0 else "assistant", "content": "Workshop reading session part %d. " % (i+1) + c})
+          for f in facts:
+              msgs.append({"role": "user", "content": f})
+          with open("session.jsonl", "w") as fh:
+              for m in msgs:
+                  fh.write(json.dumps(m) + "\n")
+          print("messages", len(msgs), "chars", sum(len(m['content']) for m in msgs))
+          PY
+          wc -c session.jsonl
+          0gm-memory save session.jsonl
+          0gm-memory status
+          echo "=== 0gm-memory ask ==="
+          0gm-memory ask "Where is my workbench bench, which chisel set do I use, and what is my current project codename? Quote the saved notes."
+          cd starter
+          npm ci
+          printf 'ZG_API_KEY=%s\n' "$ZG_API_KEY" > .env
+          echo "=== npm run ask (campaign header) ==="
+          npm run ask -- "What did I save today at the workbench? Where is the bench, which chisel set do I use, and what is the project codename?"
