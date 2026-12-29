@@ -1,0 +1,72 @@
+name: Door VI Reindeer Stables
+on:
+  workflow_dispatch:
+jobs:
+  stables:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call 0GM-2.0 with check_reindeer_feed tool
+        env:
+          ZG_API_KEY: ${{ secrets.ZG_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          def check_reindeer_feed(reindeer):
+              feed = {"Comet": {"carrots_remaining": 7, "status": "ready"}}
+              entry = feed.get(reindeer, {"carrots_remaining": 0, "status": "unknown"})
+              return {"reindeer": reindeer, **entry}
+
+          tools = [{
+              "type": "function",
+              "function": {
+                  "name": "check_reindeer_feed",
+                  "description": "Look up how many carrots are left for a named reindeer in the stable and whether it is ready.",
+                  "parameters": {
+                      "type": "object",
+                      "properties": {"reindeer": {"type": "string", "description": "The reindeer name, e.g. Comet"}},
+                      "required": ["reindeer"],
+                  },
+              },
+          }]
+
+          def call(messages):
+              body = {"model": "0gm-2.0", "messages": messages, "tools": tools, "tool_choice": "auto"}
+              req = urllib.request.Request(
+                  "https://router-api.0g.ai/v1/chat/completions",
+                  data=json.dumps(body).encode(),
+                  headers={
+                      "Authorization": "Bearer " + os.environ["ZG_API_KEY"],
+                      "Content-Type": "application/json",
+                      "X-0G-Source-Id": "advent-of-0g",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=300) as resp:
+                  return json.load(resp)
+
+          messages = [
+              {"role": "system", "content": "You are Comet, a friendly agent. Use the check_reindeer_feed tool when asked about a reindeer's feed."},
+              {"role": "user", "content": "How many carrots are left for Comet, and is Comet ready? Use the check_reindeer_feed tool."},
+          ]
+          print("PROMPT:", messages[-1]["content"])
+          first = call(messages)
+          msg = first["choices"][0]["message"]
+          print("FIRST RESPONSE:", json.dumps(msg, indent=2))
+          calls = msg.get("tool_calls") or []
+          if not calls:
+              raise SystemExit("Model did not call the tool")
+          messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
+          for c in calls:
+              args = json.loads(c["function"]["arguments"])
+              print("TOOL CALL:", c["function"]["name"], json.dumps(args))
+              result = check_reindeer_feed(**args)
+              print("TOOL RESULT:", json.dumps(result))
+              messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result)})
+          second = call(messages)
+          final = second["choices"][0]["message"].get("content") or ""
+          print("FINAL ANSWER:", final)
+          if "7" not in final:
+              raise SystemExit("Final answer did not use the tool result")
+          print("DOOR VI TOOL CALL OK")
+          PY
