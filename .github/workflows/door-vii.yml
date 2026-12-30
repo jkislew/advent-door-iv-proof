@@ -1,0 +1,26 @@
+name: Door VII - Sleigh Launch
+on:
+  workflow_dispatch:
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the Door IV question again (0GM-2.0 memory)
+        env:
+          ZG_API_KEY: ${{ secrets.ZG_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          q = "What was my Christmas wish? Please quote it back exactly, with the date I saved it."
+          body = json.dumps({"model": "0gm-2.0", "messages": [{"role": "user", "content": q}]}).encode()
+          req = urllib.request.Request(
+              "https://router-api.0g.ai/v1/chat/completions",
+              data=body,
+              headers={"Content-Type": "application/json", "Authorization": f"Bearer {os.environ['ZG_API_KEY']}", "X-0G-Source-Id": "advent-of-0g"},
+          )
+          with urllib.request.urlopen(req, timeout=300) as r:
+              data = json.load(r)
+          print("Q:", q)
+          print("A:", data["choices"][0]["message"]["content"])
+          print("usage:", data.get("usage"))
+          PY
